@@ -51,7 +51,7 @@ interface HealthLogDao {
 
 @Database(
     entities = [Reading::class, HealthLog::class, HrSample::class, StressSample::class, WatchSteps::class, SnoreEvent::class],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -145,6 +145,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v2.4.7: truthful measurement context. Three nullable columns —
+         * existing rows keep null (= context not recorded), which the UI
+         * renders as "unknown" rather than inventing a posture.
+         */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE readings ADD COLUMN wristSide TEXT")
+                db.execSQL("ALTER TABLE readings ADD COLUMN bodyPosition INTEGER")
+                db.execSQL("ALTER TABLE readings ADD COLUMN movementDetected INTEGER")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -155,7 +168,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "bpwatch.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build().also { INSTANCE = it }
             }
     }

@@ -13,8 +13,8 @@ android {
         minSdk = 30 // Wear OS 3+
         targetSdk = 34
         // Kept in sync with :mobile (see its versioning policy comment).
-        versionCode = 35
-        versionName = "2.4.6"
+        versionCode = 36
+        versionName = "2.4.7"
     }
 
     buildTypes {
@@ -49,6 +49,9 @@ android {
 }
 
 dependencies {
+    // v2.4.7: the wear unit tests (LinkContractTest, WatchStateTest) never
+    // compiled — no JUnit on the test classpath. One line fixes that.
+    testImplementation("junit:junit:4.13.2")
     val wearComposeVersion = "1.3.1"
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")

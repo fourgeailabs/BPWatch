@@ -531,6 +531,61 @@ fun MonitoringCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            MonitoringSubHeader("Watch wrist")
+            var wristExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = wristExpanded,
+                onExpandedChange = { wristExpanded = it },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OutlinedTextField(
+                    value = when (config.wristSide) {
+                        "left" -> "Left wrist"
+                        "right" -> "Right wrist"
+                        else -> "Not chosen yet"
+                    },
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("I wear my watch on my") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(wristExpanded) },
+                    modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    singleLine = true,
+                )
+                ExposedDropdownMenu(
+                    expanded = wristExpanded,
+                    onDismissRequest = { wristExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Left wrist") },
+                        onClick = {
+                            onUpdate { it.copy(wristSide = "left") }
+                            wristExpanded = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Right wrist") },
+                        onClick = {
+                            onUpdate { it.copy(wristSide = "right") }
+                            wristExpanded = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Not chosen yet") },
+                        onClick = {
+                            onUpdate { it.copy(wristSide = null) }
+                            wristExpanded = false
+                        },
+                    )
+                }
+            }
+            Text(
+                "BPWatch labels readings with the wrist the watch is actually " +
+                    "on, instead of guessing. Keep the watch on the same wrist " +
+                    "you calibrated with, and update this if you swap wrists.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             MonitoringSubHeader("Blood-pressure alerts")
             SwitchRow(
                 headline = "High blood-pressure alert",

@@ -189,6 +189,40 @@ object Link {
     const val KEY_RESTING_HR = "resting_hr"
     const val KEY_CALIBRATED = "calibrated"
 
+    // ------------------------------------------------------------------
+    // Truthful BP context (v2.4.7). The watch reports which wrist it is
+    // worn on and whether the wearer was moving during a check, so the
+    // phone can write honest Health Connect metadata instead of the old
+    // hard-coded "left upper arm, sitting" fiction.
+    // ------------------------------------------------------------------
+    /**
+     * Wrist side, carried on PATH_HR_READING and PATH_MONITORING_CONFIG.
+     * Values: "left" | "right". Absent when the user hasn't chosen yet.
+     */
+    const val KEY_WRIST_SIDE = "wrist_side"
+    /**
+     * Watch → phone on PATH_HR_READING: true when the accelerometer saw
+     * significant movement during the sampling window. The estimate was
+     * taken while active — treat it with extra caution.
+     */
+    const val KEY_MOVEMENT = "movement"
+    /**
+     * Health Connect body-position constant (BODY_POSITION_*), carried on
+     * PATH_HR_READING when the watch can say something defensible.
+     * Absent = unknown; the phone must write BODY_POSITION_UNKNOWN rather
+     * than inventing a posture.
+     */
+    const val KEY_BODY_POSITION = "body_position"
+    /**
+     * Phone → watch on PATH_BP_ESTIMATE (v2.4.7): the ± mmHg uncertainty
+     * band from the calibration residuals, and whether the heart rate fell
+     * outside the calibrated range. Absent from older phone builds — the
+     * watch then just shows the bare estimate, as before.
+     */
+    const val KEY_SYS_PM = "sys_pm"
+    const val KEY_DIA_PM = "dia_pm"
+    const val KEY_EXTRAPOLATED = "extrapolated"
+
     // Monitoring-config payload (PATH_MONITORING_CONFIG). Versioned with
     // KEY_CONFIG_V so the watch can ignore fields from newer phone builds.
     const val KEY_CONFIG_V = "v"

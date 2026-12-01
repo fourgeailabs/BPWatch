@@ -23,6 +23,15 @@ data class MonitoringConfig(
     val bpLowEnabled: Boolean = false,
     val sysLow: Int = 90,
     val diaLow: Int = 60,
+    /**
+     * v2.4.7: which wrist the Galaxy Watch is worn on — "left" | "right" |
+     * null (not chosen yet). The phone is the durable source of truth and
+     * pushes it to the watch with the rest of the config; the watch needs
+     * it for truthful Health Connect metadata, and both sides must agree.
+     * Keep the watch on the same wrist you calibrated with — the HR→BP
+     * model was fitted on that wrist's readings.
+     */
+    val wristSide: String? = null,
 ) {
     companion object {
         const val BP_ON_DEMAND = 0
@@ -108,6 +117,7 @@ class MonitoringPrefs(context: Context) {
         bpLowEnabled = prefs.getBoolean(KEY_BP_LOW_ENABLED, false),
         sysLow = prefs.getIntOrDefault(KEY_SYS_LOW, 90),
         diaLow = prefs.getIntOrDefault(KEY_DIA_LOW, 60),
+        wristSide = prefs.getString(KEY_WRIST_SIDE, null)?.takeIf { it == "left" || it == "right" },
     )
 
     private fun android.content.SharedPreferences.getIntOrDefault(
@@ -131,6 +141,9 @@ class MonitoringPrefs(context: Context) {
             .putInt(KEY_DIA_LOW, sanitised.diaLow)
             .putBoolean(KEY_CONFIGURED, true)
             .apply()
+        // Wrist side: null removes the key (back to "not chosen").
+        if (sanitised.wristSide == null) prefs.edit().remove(KEY_WRIST_SIDE).apply()
+        else prefs.edit().putString(KEY_WRIST_SIDE, sanitised.wristSide).apply()
         _config.value = sanitised
         return sanitised
     }
@@ -147,6 +160,8 @@ class MonitoringPrefs(context: Context) {
         diaHigh = c.diaHigh.coerceIn(MonitoringConfig.BP_DIA_MIN, MonitoringConfig.BP_DIA_MAX),
         sysLow = c.sysLow.coerceIn(MonitoringConfig.BP_SYS_MIN, MonitoringConfig.BP_SYS_MAX),
         diaLow = c.diaLow.coerceIn(MonitoringConfig.BP_DIA_MIN, MonitoringConfig.BP_DIA_MAX),
+        // Only "left"/"right" survive; anything else becomes "not chosen".
+        wristSide = c.wristSide?.takeIf { it == "left" || it == "right" },
     )
 
     companion object {
@@ -164,5 +179,6 @@ class MonitoringPrefs(context: Context) {
         private const val KEY_SYS_LOW = "sys_low"
         private const val KEY_DIA_LOW = "dia_low"
         private const val KEY_SNORE_DETECTION = "snore_detection"
+        private const val KEY_WRIST_SIDE = "wrist_side"
     }
 }

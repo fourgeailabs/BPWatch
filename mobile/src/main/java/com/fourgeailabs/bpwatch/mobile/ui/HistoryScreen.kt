@@ -60,6 +60,18 @@ fun HistoryScreen(viewModel: MainViewModel) {
                                 add(formatDateTime(r.timestamp))
                             }.joinToString("  ·  ")
                             Text(details, style = MaterialTheme.typography.bodySmall)
+                            // v2.4.7: the context the reading was taken in,
+                            // when it was actually recorded. Anything not
+                            // recorded stays off the row — unknown is shown
+                            // by absence, never by an invented label.
+                            val context = buildList {
+                                r.wristSide?.let { add("$it wrist") }
+                                if (r.movementDetected == true) add("taken while moving")
+                                postureLabel(r.bodyPosition)?.let { add(it) }
+                            }.joinToString("  ·  ")
+                            if (context.isNotEmpty()) {
+                                Text(context, style = MaterialTheme.typography.bodySmall)
+                            }
                         },
                         trailingContent = {
                             Surface(
@@ -80,6 +92,19 @@ fun HistoryScreen(viewModel: MainViewModel) {
             }
         }
     }
+}
+
+/**
+ * v2.4.7: human label for a stored Health Connect body-position constant.
+ * Null (not recorded) and UNKNOWN both render as nothing — the row simply
+ * makes no posture claim.
+ */
+private fun postureLabel(bodyPosition: Int?): String? = when (bodyPosition) {
+    androidx.health.connect.client.records.BloodPressureRecord.BODY_POSITION_SITTING_DOWN -> "sitting"
+    androidx.health.connect.client.records.BloodPressureRecord.BODY_POSITION_STANDING_UP -> "standing"
+    androidx.health.connect.client.records.BloodPressureRecord.BODY_POSITION_LYING_DOWN -> "lying down"
+    androidx.health.connect.client.records.BloodPressureRecord.BODY_POSITION_RECLINING -> "reclining"
+    else -> null
 }
 
 private fun sourceLabel(source: String, isEstimate: Boolean): String = when (source) {

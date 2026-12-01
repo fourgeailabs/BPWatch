@@ -28,6 +28,9 @@
     <uses-permission android:name="android.permission.health.READ_FLOORS_CLIMBED" />
     <uses-permission android:name="android.permission.health.READ_LEAN_BODY_MASS" />
 
+    <!-- v2.4.6: skin temperature for the sleep detail screen. -->
+    <uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
+
     <!-- Watch installer: ADB-over-Wi-Fi socket to the watch -->
     <uses-permission android:name="android.permission.INTERNET" />
 

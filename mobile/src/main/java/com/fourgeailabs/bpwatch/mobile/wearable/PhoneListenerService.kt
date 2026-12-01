@@ -256,6 +256,18 @@ class PhoneListenerService : WearableListenerService() {
                 } else -1
                 val stress = stressRaw.takeIf { it >= 0 }
 
+                // v2.4.7: truthful context from the watch. Absent keys mean
+                // "not measured / not chosen" and stay null — never defaulted
+                // into a claim the watch did not make.
+                val movementDetected = if (map.containsKey(Link.KEY_MOVEMENT)) {
+                    map.getBoolean(Link.KEY_MOVEMENT)
+                } else null
+                val wristSide = map.getString(Link.KEY_WRIST_SIDE)
+                    ?.takeIf { it == "left" || it == "right" }
+                val bodyPosition = if (map.containsKey(Link.KEY_BODY_POSITION)) {
+                    map.getInt(Link.KEY_BODY_POSITION)
+                } else null
+
                 val repo = BpRepository.get(applicationContext)
                 val id = repo.dao.insert(
                     Reading(
@@ -263,12 +275,19 @@ class PhoneListenerService : WearableListenerService() {
                         heartRate = hr,
                         stress = stress,
                         source = "watch",
+                        wristSide = wristSide,
+                        bodyPosition = bodyPosition,
+                        movementDetected = movementDetected,
                     )
                 )
 
                 val model = repo.calibrationModel.first()
                 if (model != null) {
-                    val (sys, dia) = CalibrationEngine.estimate(model, hr)
+                    // v2.4.7: the estimate carries its honest ± band (from
+                    // the calibration residuals) and an extrapolation flag.
+                    val est = CalibrationEngine.estimateWithUncertainty(model, hr)
+                    val sys = est.sys
+                    val dia = est.dia
                     repo.dao.update(
                         Reading(
                             id = id,
@@ -278,6 +297,9 @@ class PhoneListenerService : WearableListenerService() {
                             diaEstimate = dia,
                             stress = stress,
                             source = "watch",
+                            wristSide = wristSide,
+                            bodyPosition = bodyPosition,
+                            movementDetected = movementDetected,
                         )
                     )
 
@@ -286,6 +308,9 @@ class PhoneListenerService : WearableListenerService() {
                         putInt(Link.KEY_SYS, sys)
                         putInt(Link.KEY_DIA, dia)
                         putLong(Link.KEY_TIMESTAMP, timestamp)
+                        putInt(Link.KEY_SYS_PM, est.plusMinusSys)
+                        putInt(Link.KEY_DIA_PM, est.plusMinusDia)
+                        putBoolean(Link.KEY_EXTRAPOLATED, est.extrapolated)
                     }.toByteArray()
                     try {
                         Wearable.getMessageClient(applicationContext)
@@ -306,16 +331,37 @@ class PhoneListenerService : WearableListenerService() {
                                 heartRate = hr,
                                 stress = stress,
                                 timestamp = timestamp,
+                                plusMinusSys = est.plusMinusSys,
+                                plusMinusDia = est.plusMinusDia,
+                                extrapolated = est.extrapolated,
+                                movementDetected = movementDetected,
+                                wristSide = wristSide,
                             ),
                         )
                     } catch (_: Exception) {
                     }
 
-                    // Publish to Health Connect (best effort).
+                    // Publish to Health Connect (best effort). v2.4.7: the
+                    // location is the wrist the user actually wears the
+                    // watch on (UNKNOWN until chosen — never "upper arm"),
+                    // and the posture is whatever the watch could defend,
+                    // which today is UNKNOWN.
                     try {
                         val hc = HealthConnectManager(applicationContext)
                         if (hc.isAvailable && hc.hasPermissions()) {
-                            hc.writeBloodPressure(sys, dia, Instant.ofEpochMilli(timestamp))
+                            val location = when (wristSide) {
+                                "left" -> androidx.health.connect.client.records.BloodPressureRecord.MEASUREMENT_LOCATION_LEFT_WRIST
+                                "right" -> androidx.health.connect.client.records.BloodPressureRecord.MEASUREMENT_LOCATION_RIGHT_WRIST
+                                else -> androidx.health.connect.client.records.BloodPressureRecord.MEASUREMENT_LOCATION_UNKNOWN
+                            }
+                            hc.writeBloodPressure(
+                                sys,
+                                dia,
+                                Instant.ofEpochMilli(timestamp),
+                                measurementLocation = location,
+                                bodyPosition = bodyPosition
+                                    ?: androidx.health.connect.client.records.BloodPressureRecord.BODY_POSITION_UNKNOWN,
+                            )
                         }
                     } catch (_: Exception) {
                     }

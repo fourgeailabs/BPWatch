@@ -91,10 +91,16 @@ class WatchListenerService : WearableListenerService() {
                 val sys = map.getInt(Link.KEY_SYS)
                 val dia = map.getInt(Link.KEY_DIA)
                 val timestamp = map.getLong(Link.KEY_TIMESTAMP)
-                WatchState.onEstimate(sys, dia, timestamp)
+                // v2.4.7: uncertainty band + extrapolation flag ride along
+                // when the phone sends them (absent on older phone builds).
+                val sysPm = if (map.containsKey(Link.KEY_SYS_PM)) map.getInt(Link.KEY_SYS_PM) else 0
+                val diaPm = if (map.containsKey(Link.KEY_DIA_PM)) map.getInt(Link.KEY_DIA_PM) else 0
+                val extrapolated = map.containsKey(Link.KEY_EXTRAPOLATED) &&
+                    map.getBoolean(Link.KEY_EXTRAPOLATED)
+                WatchState.onEstimate(sys, dia, timestamp, sysPm, diaPm, extrapolated)
                 // Persist: the estimate may arrive while the UI isn't running
                 // (scheduled background checks).
-                WatchSettings.saveEstimate(this, sys, dia, timestamp)
+                WatchSettings.saveEstimate(this, sys, dia, timestamp, sysPm, diaPm, extrapolated)
                 // Blood-pressure alerts fire on every estimate.
                 try {
                     AlertManager.checkBloodPressure(this, sys, dia)
@@ -470,11 +476,15 @@ class WatchListenerService : WearableListenerService() {
             }
             // Normal pipeline: the phone computes the estimate and sends
             // PATH_BP_ESTIMATE back (no new phone path needed).
+            // v2.4.7: movement + wrist context travel with the reading so
+            // the phone can report truthfully instead of inventing metadata.
             DataLayer.sendHrReading(
                 this,
                 result.averageHr,
                 System.currentTimeMillis(),
                 stress,
+                movementDetected = result.movementDetected,
+                wristSide = WatchSettings.getWristSide(this),
             )
             // Nudge complications to refresh with the new readings.
             try {

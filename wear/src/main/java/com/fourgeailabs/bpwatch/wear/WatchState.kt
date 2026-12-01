@@ -4,7 +4,16 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class BpEstimate(val sys: Int, val dia: Int, val timestamp: Long)
+data class BpEstimate(
+    val sys: Int,
+    val dia: Int,
+    val timestamp: Long,
+    /** v2.4.7: ± mmHg band from the phone's calibration residuals (0 = unknown). */
+    val plusMinusSys: Int = 0,
+    val plusMinusDia: Int = 0,
+    /** v2.4.7: true when the HR sat outside the calibrated range. */
+    val extrapolated: Boolean = false,
+)
 
 /**
  * In-process state shared between WatchListenerService and MainActivity
@@ -38,8 +47,15 @@ object WatchState {
     private val _offBody = MutableStateFlow(false)
     val offBody: StateFlow<Boolean> = _offBody
 
-    fun onEstimate(sys: Int, dia: Int, timestamp: Long) {
-        _lastEstimate.value = BpEstimate(sys, dia, timestamp)
+    fun onEstimate(
+        sys: Int,
+        dia: Int,
+        timestamp: Long,
+        plusMinusSys: Int = 0,
+        plusMinusDia: Int = 0,
+        extrapolated: Boolean = false,
+    ) {
+        _lastEstimate.value = BpEstimate(sys, dia, timestamp, plusMinusSys, plusMinusDia, extrapolated)
     }
 
     fun onLatestHr(bpm: Float, timestamp: Long) {

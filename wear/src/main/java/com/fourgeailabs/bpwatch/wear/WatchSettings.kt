@@ -19,6 +19,10 @@ object WatchSettings {
     private const val KEY_EST_SYS = "est_sys"
     private const val KEY_EST_DIA = "est_dia"
     private const val KEY_EST_TS = "est_ts"
+    /** v2.4.7: uncertainty band + extrapolation flag for the last estimate. */
+    private const val KEY_EST_SYS_PM = "est_sys_pm"
+    private const val KEY_EST_DIA_PM = "est_dia_pm"
+    private const val KEY_EST_EXTRAPOLATED = "est_extrapolated"
     private const val KEY_CALIBRATED = "calibrated"
     private const val KEY_RESTING_HR = "resting_hr"
     /**
@@ -42,11 +46,22 @@ object WatchSettings {
         prefs(context).edit().putString(KEY_MODE, mode.name).apply()
     }
 
-    fun saveEstimate(context: Context, sys: Int, dia: Int, timestamp: Long) {
+    fun saveEstimate(
+        context: Context,
+        sys: Int,
+        dia: Int,
+        timestamp: Long,
+        plusMinusSys: Int = 0,
+        plusMinusDia: Int = 0,
+        extrapolated: Boolean = false,
+    ) {
         prefs(context).edit()
             .putInt(KEY_EST_SYS, sys)
             .putInt(KEY_EST_DIA, dia)
             .putLong(KEY_EST_TS, timestamp)
+            .putInt(KEY_EST_SYS_PM, plusMinusSys)
+            .putInt(KEY_EST_DIA_PM, plusMinusDia)
+            .putBoolean(KEY_EST_EXTRAPOLATED, extrapolated)
             .apply()
     }
 
@@ -58,6 +73,9 @@ object WatchSettings {
             sys = p.getInt(KEY_EST_SYS, 0),
             dia = p.getInt(KEY_EST_DIA, 0),
             timestamp = ts,
+            plusMinusSys = p.getInt(KEY_EST_SYS_PM, 0),
+            plusMinusDia = p.getInt(KEY_EST_DIA_PM, 0),
+            extrapolated = p.getBoolean(KEY_EST_EXTRAPOLATED, false),
         )
     }
 
@@ -151,6 +169,8 @@ object WatchSettings {
     private const val KEY_MON_BP_LOW_ENABLED = "mon_bp_low_enabled"
     private const val KEY_MON_SYS_LOW = "mon_sys_low"
     private const val KEY_MON_DIA_LOW = "mon_dia_low"
+    /** v2.4.7: "left" | "right" — which wrist the watch is worn on. */
+    private const val KEY_WRIST_SIDE = "wrist_side"
 
     /** Alert types for the per-type cooldown. */
     const val ALERT_HR_HIGH = "alert_hr_high"
@@ -184,11 +204,12 @@ object WatchSettings {
             bpLowEnabled = p.getBoolean(KEY_MON_BP_LOW_ENABLED, false),
             sysLow = p.getInt(KEY_MON_SYS_LOW, 90),
             diaLow = p.getInt(KEY_MON_DIA_LOW, 60),
+            wristSide = p.getString(KEY_WRIST_SIDE, null)?.takeIf { it == "left" || it == "right" },
         )
     }
 
     fun saveMonitorConfig(context: Context, config: MonitorConfig) {
-        prefs(context).edit()
+        val editor = prefs(context).edit()
             .putBoolean(KEY_MON_CONTINUOUS_HR, config.continuousHr)
             .putBoolean(KEY_MON_HR_HIGH_ENABLED, config.hrHighEnabled)
             .putInt(KEY_MON_HR_HIGH_THRESHOLD, config.hrHighThreshold)
@@ -199,8 +220,19 @@ object WatchSettings {
             .putBoolean(KEY_MON_BP_LOW_ENABLED, config.bpLowEnabled)
             .putInt(KEY_MON_SYS_LOW, config.sysLow)
             .putInt(KEY_MON_DIA_LOW, config.diaLow)
-            .apply()
+        // v2.4.7: wrist side persists across watch app updates. Null clears
+        // it back to "not chosen" — never a silent default.
+        if (config.wristSide == null) editor.remove(KEY_WRIST_SIDE)
+        else editor.putString(KEY_WRIST_SIDE, config.wristSide)
+        editor.apply()
     }
+
+    /**
+     * v2.4.7: the wrist side as the watch last received it from the phone,
+     * or null when the user hasn't chosen yet.
+     */
+    fun getWristSide(context: Context): String? =
+        prefs(context).getString(KEY_WRIST_SIDE, null)?.takeIf { it == "left" || it == "right" }
 
     /** Parses a PATH_MONITORING_CONFIG DataMap; unknown version → defaults. */
     fun parseMonitorConfig(map: DataMap): MonitorConfig {
@@ -216,6 +248,8 @@ object WatchSettings {
             bpLowEnabled = map.getBoolean(Link.KEY_BP_LOW_ENABLED),
             sysLow = map.getInt(Link.KEY_SYS_LOW, 90),
             diaLow = map.getInt(Link.KEY_DIA_LOW, 60),
+            // v2.4.7: absent or unexpected value = not chosen, never a default.
+            wristSide = map.getString(Link.KEY_WRIST_SIDE)?.takeIf { it == "left" || it == "right" },
         )
     }
 
@@ -248,6 +282,14 @@ data class MonitorConfig(
     val bpLowEnabled: Boolean = false,
     val sysLow: Int = 90,
     val diaLow: Int = 60,
+    /**
+     * v2.4.7: which wrist the watch is worn on — "left" | "right" | null
+     * (not chosen yet). Owned by the phone; arrives on
+     * PATH_MONITORING_CONFIG and is persisted here so it survives watch
+     * app updates. The watch reports it back with HR readings so the
+     * phone can write truthful Health Connect metadata.
+     */
+    val wristSide: String? = null,
 )
 
 /** Interval choices offered by the watch's check-frequency picker, in order. */

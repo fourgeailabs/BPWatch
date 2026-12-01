@@ -3,6 +3,8 @@ package com.fourgeailabs.bpwatch.wear
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -209,6 +211,11 @@ private fun BpWatchApp(
             }
         }
         monitor.start()
+        // v2.4.7: sample movement across the same 30 s window, so a manual
+        // check taken while moving is flagged on the phone, not laundered
+        // into a resting estimate.
+        val motion = MotionDetector(appContext)
+        if (motion.available) motion.start(Handler(Looper.getMainLooper()))
         scope.launch {
             var elapsed = 0L
             val step = 500L
@@ -225,6 +232,11 @@ private fun BpWatchApp(
                 }
             }
             monitor.stop()
+            motion.stop()
+            // Null when the watch has no accelerometer: "not measured",
+            // which the phone stores as unknown rather than "still".
+            val movementDetected: Boolean? =
+                if (motion.available) motion.movementDetected else null
             val valid = samples.filter { it in 25f..250f }
             if (valid.isEmpty()) {
                 // Off-wrist heuristic (v2.3): repeated empty manual runs
@@ -258,6 +270,8 @@ private fun BpWatchApp(
                 avg,
                 System.currentTimeMillis(),
                 stress,
+                movementDetected = movementDetected,
+                wristSide = WatchSettings.getWristSide(monitor.appContext),
             )
             // Persist for the watch-face complications and the home screen,
             // and nudge the complications to refresh, whether or not the
@@ -391,13 +405,25 @@ private fun BpWatchApp(
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = if (est != null) "mmHg · ${timeAgo(est.timestamp)}"
+                                text = if (est != null) "mmHg · ${timeAgo(est.timestamp)}" +
+                                    if (est.plusMinusSys > 0) " · ±${est.plusMinusSys}/±${est.plusMinusDia}" else ""
                                 else if (calibrated) "Calibrated — take a reading"
                                 else "Take a reading when ready",
                                 style = MaterialTheme.typography.caption2,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = 12.dp),
                             )
+                            // v2.4.7: an extrapolated estimate is a guess
+                            // beyond the calibration data — say so on the
+                            // watch face, not just on the phone.
+                            if (est != null && est.extrapolated) {
+                                Text(
+                                    text = "Outside calibrated HR range",
+                                    style = MaterialTheme.typography.caption2,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                )
+                            }
                         }
                     }
                     item { Spacer(Modifier.height(16.dp)) }

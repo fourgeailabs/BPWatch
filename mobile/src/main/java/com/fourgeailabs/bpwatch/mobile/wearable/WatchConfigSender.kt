@@ -83,5 +83,8 @@ object WatchConfigSender {
             putBoolean(Link.KEY_BP_LOW_ENABLED, config.bpLowEnabled)
             putInt(Link.KEY_SYS_LOW, config.sysLow)
             putInt(Link.KEY_DIA_LOW, config.diaLow)
+            // v2.4.7: wrist side rides along with the config. Only put it
+            // when chosen — absence means "not chosen", never a default.
+            config.wristSide?.let { putString(Link.KEY_WRIST_SIDE, it) }
         }.toByteArray()
 }

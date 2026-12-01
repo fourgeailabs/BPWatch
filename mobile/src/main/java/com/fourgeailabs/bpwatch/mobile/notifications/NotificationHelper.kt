@@ -84,6 +84,13 @@ object NotificationHelper {
         val heartRate: Float,
         val stress: Int?, // 0-100, null when unknown
         val timestamp: Long,
+        // v2.4.7: honest uncertainty. plusMinus 0 = band unknown (the
+        // title then shows the bare estimate, as before).
+        val plusMinusSys: Int = 0,
+        val plusMinusDia: Int = 0,
+        val extrapolated: Boolean = false,
+        val movementDetected: Boolean? = null,
+        val wristSide: String? = null,
     )
 
     fun notifyEstimateReady(context: Context, details: ResultDetails) {
@@ -95,6 +102,12 @@ object NotificationHelper {
         val bits = mutableListOf<String>()
         bits.add("${details.heartRate.toInt()} bpm")
         details.stress?.let { bits.add("stress $it/100") }
+        if (details.plusMinusSys > 0 || details.plusMinusDia > 0) {
+            bits.add("±${details.plusMinusSys}/±${details.plusMinusDia} mmHg")
+        }
+        details.wristSide?.let { bits.add("$it wrist") }
+        if (details.movementDetected == true) bits.add("taken while moving")
+        if (details.extrapolated) bits.add("HR outside your calibrated range")
         bits.add(time)
         val line2 = bits.joinToString(" · ")
 
@@ -108,7 +121,10 @@ object NotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("BP estimate ready: ${details.sys}/${details.dia} mmHg")
+            .setContentTitle(
+                "BP estimate ready: ${details.sys}/${details.dia} mmHg" +
+                    if (details.plusMinusSys > 0) " (±${details.plusMinusSys})" else ""
+            )
             .setContentText(line2)
             .setStyle(NotificationCompat.BigTextStyle().bigText(line2))
             .setContentIntent(pending)

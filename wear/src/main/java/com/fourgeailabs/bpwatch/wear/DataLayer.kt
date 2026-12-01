@@ -12,18 +12,30 @@ object DataLayer {
      * Sends an averaged heart-rate reading (plus stress score, -1 if unknown)
      * to every connected node (your Pixel, via the Wear OS companion /
      * Bluetooth link).
+     *
+     * v2.4.7: also carries the truthful BP context — [movementDetected]
+     * (accelerometer saw motion during the window) and [wristSide]
+     * ("left"/"right"/null). The phone persists these on the reading and
+     * uses them for honest Health Connect metadata.
      */
     suspend fun sendHrReading(
         context: Context,
         heartRate: Float,
         timestamp: Long,
         stress: Int = -1,
+        movementDetected: Boolean? = null,
+        wristSide: String? = null,
     ): Boolean {
         return try {
             val payload = DataMap().apply {
                 putFloat(Link.KEY_HEART_RATE, heartRate)
                 putLong(Link.KEY_TIMESTAMP, timestamp)
                 putInt(Link.KEY_STRESS, stress)
+                // Null = movement not measured (e.g. no accelerometer) —
+                // the key stays absent and the phone stores "unknown"
+                // rather than a laundered "still".
+                movementDetected?.let { putBoolean(Link.KEY_MOVEMENT, it) }
+                wristSide?.let { putString(Link.KEY_WRIST_SIDE, it) }
             }.toByteArray()
 
             val nodes = Wearable.getNodeClient(context).connectedNodes.await()

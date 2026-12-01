@@ -20,6 +20,17 @@ data class ChangelogEntry(
 /** Newest first. The full history starts at the first public version. */
 val CHANGELOG: List<ChangelogEntry> = listOf(
     ChangelogEntry(
+        versionName = "2.4.7",
+        versionCode = 36,
+        date = "2026-11-30",
+        notes = listOf(
+            "Estimates now show their ± range from your calibration, on the phone, the watch and the notification",
+            "Readings record the wrist your watch is on and whether you were moving, and Health Connect is told the truth (wrist, not upper arm)",
+            "New Watch wrist setting in Monitoring & alerts: pick left or right and it syncs to your watch",
+            "Estimates from a heart rate outside your calibrated range are flagged as extrapolations",
+        ),
+    ),
+    ChangelogEntry(
         versionName = "2.4.6",
         versionCode = 35,
         date = "2026-09-22",

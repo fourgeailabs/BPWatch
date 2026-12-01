@@ -62,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.fourgeailabs.bpwatch.mobile.calibration.CalibrationEngine
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,6 +122,7 @@ fun HomeScreen(
 ) {
     val readings by viewModel.readings.collectAsState()
     val dashboard by viewModel.dashboard.collectAsState()
+    val calibrationModel by viewModel.calibrationModel.collectAsState()
     var showLogSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.refreshDashboard() }
@@ -202,6 +204,40 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Crimson.copy(alpha = 0.9f),
                             )
+                        }
+                        // v2.4.7: an estimate is a range, not a point. Show
+                        // the ± band from the calibration residuals, flag
+                        // extrapolation beyond the calibrated HR range, and
+                        // surface the recorded context (moving, wrist).
+                        if (estimated) {
+                            val model = calibrationModel
+                            val hrAtReading = latest?.heartRate
+                            if (model != null && hrAtReading != null) {
+                                val band = CalibrationEngine.estimateWithUncertainty(model, hrAtReading)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "±${band.plusMinusSys} / ±${band.plusMinusDia} mmHg · from your calibration" +
+                                        if (band.extrapolated) " · HR outside calibrated range" else "",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.7f),
+                                )
+                            }
+                            val contextBits = buildList {
+                                latest?.wristSide?.let {
+                                    add(it.replaceFirstChar { c -> c.uppercase() } + " wrist")
+                                }
+                                if (latest?.movementDetected == true) {
+                                    add("taken while moving, treat with caution")
+                                }
+                            }
+                            if (contextBits.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    contextBits.joinToString(" · "),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.7f),
+                                )
+                            }
                         }
                         // v2.3 phone-triggered BP check: asks the watch to sample
                         // now, over the Data Layer. v2.4.2: while measuring, the

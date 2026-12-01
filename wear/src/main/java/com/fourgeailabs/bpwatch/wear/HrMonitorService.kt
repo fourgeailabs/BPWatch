@@ -56,6 +56,12 @@ class HrMonitorService : Service() {
     private var lastValidSampleMs = 0L
     private var offBodySensor: OffBodySensor? = null
 
+    // v2.4.7: movement context for the periodic uploads. The detector runs
+    // on the sensor thread for the whole monitoring session; each upload
+    // reads the window that just ended and restarts it.
+    private var motionDetector: MotionDetector? = null
+    private var motionHandler: Handler? = null
+
     override fun onCreate() {
         super.onCreate()
         ensureChannel()
@@ -87,6 +93,12 @@ class HrMonitorService : Service() {
         } catch (_: Exception) {
         }
         offBodySensor = null
+        try {
+            motionDetector?.stop()
+        } catch (_: Exception) {
+        }
+        motionDetector = null
+        motionHandler = null
         sensorThread?.quitSafely()
         sensorThread = null
         uploadHandler?.removeCallbacksAndMessages(null)
@@ -193,6 +205,18 @@ class HrMonitorService : Service() {
             obs.start(Handler(thread.looper))
             offBodySensor = obs
         }
+        // v2.4.7: movement sampling alongside the HR stream (best effort —
+        // a watch without an accelerometer just reports "not measured").
+        try {
+            val motion = MotionDetector(this)
+            if (motion.available) {
+                val handler = Handler(thread.looper)
+                motion.start(handler)
+                motionDetector = motion
+                motionHandler = handler
+            }
+        } catch (_: Exception) {
+        }
 
         val handler = Handler(thread.looper)
         uploadHandler = handler
@@ -234,11 +258,28 @@ class HrMonitorService : Service() {
                 } catch (_: Exception) {
                     -1
                 }
+                // v2.4.7: read the movement window that produced this
+                // average, then restart it for the next one. Null when
+                // movement was not measured — stored as unknown.
+                val movement: Boolean? = try {
+                    val motion = motionDetector
+                    val handler = motionHandler
+                    if (motion != null && handler != null) {
+                        val detected = motion.movementDetected
+                        motion.stop()
+                        motion.start(handler)
+                        detected
+                    } else null
+                } catch (_: Exception) {
+                    null
+                }
                 DataLayer.sendHrReading(
                     applicationContext,
                     avg,
                     System.currentTimeMillis(),
                     stress,
+                    movementDetected = movement,
+                    wristSide = WatchSettings.getWristSide(applicationContext),
                 )
             } catch (_: Exception) {
             } finally {

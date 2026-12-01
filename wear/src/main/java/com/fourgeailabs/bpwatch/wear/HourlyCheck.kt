@@ -212,6 +212,8 @@ class HourlyCheckReceiver : BroadcastReceiver() {
                         result.averageHr,
                         System.currentTimeMillis(),
                         stress,
+                        movementDetected = result.movementDetected,
+                        wristSide = WatchSettings.getWristSide(context),
                     )
                     // v2.3.1: push the step count alongside every scheduled
                     // check too — free freshness on top of the 15-minute

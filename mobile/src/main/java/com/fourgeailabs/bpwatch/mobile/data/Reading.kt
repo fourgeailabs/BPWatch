@@ -23,4 +23,16 @@ data class Reading(
     /** Experimental stress score 0-100 from the watch (-1/NULL = unknown). */
     val stress: Int? = null,
     val source: String = "manual",
+    /**
+     * v2.4.7: truthful measurement context.
+     * - wristSide: "left" | "right" | null (null = user hasn't chosen yet).
+     * - bodyPosition: a Health Connect BloodPressureRecord BODY_POSITION_*
+     *   constant, or null when the posture wasn't reliably known. We never
+     *   invent "sitting" — unknown stays unknown.
+     * - movementDetected: true when the watch's accelerometer saw significant
+     *   motion during the check (null = not measured, e.g. manual entries).
+     */
+    val wristSide: String? = null,
+    val bodyPosition: Int? = null,
+    val movementDetected: Boolean? = null,
 )

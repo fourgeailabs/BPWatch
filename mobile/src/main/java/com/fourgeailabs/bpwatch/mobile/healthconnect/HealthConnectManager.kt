@@ -215,15 +215,32 @@ class HealthConnectManager(private val context: Context) {
         emptySet()
     }
 
-    /** Publishes an estimated BP reading so Health Connect apps can use it. */
-    suspend fun writeBloodPressure(sys: Int, dia: Int, time: Instant) {
+    /**
+     * Publishes an estimated BP reading so Health Connect apps can use it.
+     *
+     * v2.4.7: the metadata is finally honest. The old code hard-coded
+     * "left upper arm, sitting" for every reading — a wrist watch worn
+     * while walking is neither. Now:
+     * - measurementLocation comes from the user's wrist-side setting
+     *   (LEFT/RIGHT_WRIST, or UNKNOWN until they've chosen).
+     * - bodyPosition is UNKNOWN unless the caller has real evidence for a
+     *   posture. A wrist accelerometer can tell moving from still, but it
+     *   cannot tell sitting from standing — so we don't claim either.
+     */
+    suspend fun writeBloodPressure(
+        sys: Int,
+        dia: Int,
+        time: Instant,
+        measurementLocation: Int = BloodPressureRecord.MEASUREMENT_LOCATION_UNKNOWN,
+        bodyPosition: Int = BloodPressureRecord.BODY_POSITION_UNKNOWN,
+    ) {
         val record = BloodPressureRecord(
             time = time,
             zoneOffset = java.time.ZoneId.systemDefault().rules.getOffset(time),
             systolic = Pressure.millimetersOfMercury(sys.toDouble()),
             diastolic = Pressure.millimetersOfMercury(dia.toDouble()),
-            bodyPosition = BloodPressureRecord.BODY_POSITION_SITTING_DOWN,
-            measurementLocation = BloodPressureRecord.MEASUREMENT_LOCATION_LEFT_UPPER_ARM,
+            bodyPosition = bodyPosition,
+            measurementLocation = measurementLocation,
         )
         client.insertRecords(listOf(record))
     }
